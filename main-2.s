@@ -57,6 +57,19 @@ main:
     ldr r2, =(COPY_DEST + 14 * 4)
     str r2, [r1, 4]
 
+
+
+    // 書き込み3領域を flush してからゲーム復帰
+    ldr r0, =COPY_DEST
+    ldr r1, =(COPY_DEST + 256)
+    bl  cache_sync_range
+    ldr r0, =(ORIG_FUNC_ADDR + 52)
+    ldr r1, =(ORIG_FUNC_ADDR + 52 + 8)
+    bl  cache_sync_range
+    ldr r0, =(ORIG_FUNC_ADDR_SET_VISIBLE + 76)
+    ldr r1, =(ORIG_FUNC_ADDR_SET_VISIBLE + 76 + 8)
+    bl  cache_sync_range
+
     ldr r1, =ORIGINAL_STACK_POINTER
     mov r13, r1
     ldr r1, =0x020c8d58
@@ -77,6 +90,17 @@ main:
     ldr r12, =ORIGINAL_R12_VALUE
     ldr r14, =ORIGINAL_R14_VALUE
     ldr r15, =ORIGINAL_RETURN_ADDRESS
+
+cache_sync_range:
+    bic r0, r0, #0x1f
+1:  mcr p15, 0, r0, c7, c14, 1   // D-cache clean & invalidate (MVA)
+    mcr p15, 0, r0, c7, c5, 1    // I-cache invalidate (MVA)
+    add r0, r0, #0x20
+    cmp r0, r1
+    blo 1b
+    mov r3, #0
+    mcr p15, 0, r3, c7, c10, 4   // drain write buffer
+    bx  lr
 
 binary_to_copy:
     push	{r1, r2}
